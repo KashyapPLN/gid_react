@@ -1,36 +1,23 @@
 import * as React from 'react';
-import ListGroup from 'react-bootstrap/ListGroup';
-import { useCallback } from 'react';
 
-
-export function CategoryFilterList({handleFilterList,menuList}) {
- // eslint-disable-next-line
-  let handleFilterList1 = useCallback((filterItem) => handleFilterList(filterItem));
-
- 
-
-
-const type = menuList.map(t => t.type);
-
-
-const type_disp= type.filter((t, idx) => 
-    type.indexOf(t) === idx)
-
- 
- 
- 
+/** Horizontally scrollable category chips (sticky under the header on the menu page). */
+export function CategoryFilterList({ categories, active, onChange, counts = {} }) {
+  const all = ['All', ...categories];
   return (
-    <div>
-      <ListGroup className="rootList" defaultActiveKey="#link1">
-        {/* {rootCategoryList.map((rItem,index) => <ListGroup.Item key={index}className="itemMainCategory" action onClick={()=>handleFilterList(rItem)}>
-          {rItem.dessert_item_name}
-        </ListGroup.Item>)} */}
-        <ListGroup.Item className="itemMainCategory" action onClick={handleFilterList1}>All Categories</ListGroup.Item>
-        {type_disp.map((filterItem,index) => <ListGroup.Item key={index} className="itemMainCategory" action onClick={handleFilterList1}>
-          {filterItem}
-        </ListGroup.Item>)}
-      </ListGroup>
-     </div>
+    <div className="chip-rail" role="tablist" aria-label="Categories">
+      {all.map((c) => (
+        <button
+          key={c}
+          type="button"
+          role="tab"
+          aria-selected={active === c}
+          className={`chip ${active === c ? 'active' : ''}`}
+          onClick={() => onChange(c)}
+        >
+          {c}
+          {counts[c] != null && <span className="chip-count">{counts[c]}</span>}
+        </button>
+      ))}
+    </div>
   );
-
 }

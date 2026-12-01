@@ -1,54 +1,59 @@
-import React from 'react';
+import React, { useState } from 'react';
 import TextField from '@mui/material/TextField';
-import { Button } from '@mui/material';
-import { useState } from 'react';
-import { useNavigate } from "react-router-dom";
+import Button from '@mui/material/Button';
+import { useNavigate } from 'react-router-dom';
 import { API } from '../global';
-function ResetPassword() {
-    const [userName, setUserName]=useState('');
-    const [changedPwd, setChangedPwd]=useState('');
-    const [confirmChangedPwd, setConfirmChangedPwd]=useState('');
-    console.log('is changed pwd',changedPwd);
-    console.log('is confirm changed pwd',confirmChangedPwd);
-    const navigate=useNavigate();
-    const [pwdErr,setPwdErr]= useState(false);
-function changePassword(e){
+import { useApp } from '../context/AppContext';
 
-   
-if(changedPwd===confirmChangedPwd&&changedPwd!==''){
-    const rPwd={
-        password:changedPwd
-    }
-    fetch(`${API}/user/update-password/${userName}`,{
-        method : 'PUT',
-        body :JSON.stringify(rPwd),
-        headers:{ 'Content-Type': 'application/json',
-                  'Accept' : 'application/json',
-                
-                 }
-      }).then((data)=>console.log(data))
-      navigate('/');
-}
-else{
-setPwdErr(true);
-    console.log('Mismatch. Please try again');
-}
- }
+function ResetPassword({ embedded = false }) {
+  const { notify } = useApp();
+  const navigate = useNavigate();
+  const [userName, setUserName] = useState('');
+  const [changedPwd, setChangedPwd] = useState('');
+  const [confirmChangedPwd, setConfirmChangedPwd] = useState('');
+  const [pwdErr, setPwdErr] = useState('');
 
+  function changePassword(e) {
+    e.preventDefault();
+    if (!userName.trim()) return setPwdErr('Please enter your username');
+    if (changedPwd.length < 8) return setPwdErr('Password must be at least 8 characters');
+    if (changedPwd !== confirmChangedPwd) return setPwdErr('Passwords don’t match. Please try again.');
+    setPwdErr('');
+    fetch(`${API}/user/update-password/${userName}`, {
+      method: 'PUT',
+      body: JSON.stringify({ password: changedPwd }),
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    })
+      .then((res) => {
+        if (res.ok) notify('Password updated', 'success');
+        else notify('Could not update password', 'error');
+      })
+      .catch(() => notify('Network error. Please try again.', 'error'));
+    navigate('/');
+  }
 
-    return (
-        
-            <div style={{display:'flex',flexDirection:'column',justifyContent:'center',width:'300px',marginLeft:'300px',gap:'10px'}}>
-       <h4 className='mt-5 mb-4'>Reset Password </h4>
-         <TextField className='mb-1'type='text' label='Enter UserName'onBlur={(e)=>(setUserName(e.target.value))}/>
-         <TextField id='resetPassword'className='resetPassword mt-4' type='password' label='Enter New Password' onBlur={(e)=>(setChangedPwd(e.target.value))}/><br/>
-         <TextField className='mb-1'type='password' label='Renter New Password'onBlur={(e)=>(setConfirmChangedPwd(e.target.value))}/>
-         {pwdErr===true ?<p style={{color:'red'}}>Password mismatch. Please try again</p> : null}
-         <Button className='mt-4'variant='contained' onClick={(e)=>changePassword(e)}>Confirm</Button>
-       
-     </div>
-      
-    );
+  return (
+    <form className={embedded ? 'stack-form' : 'surface-card pad-lg stack-form'} onSubmit={changePassword} noValidate>
+      <div>
+        <h2 className="card-title">Reset password</h2>
+        <p className="muted">Choose a new password with at least 8 characters.</p>
+      </div>
+      <TextField label="Username" autoComplete="username" value={userName} onChange={(e) => setUserName(e.target.value)} />
+      <TextField label="New password" type="password" autoComplete="new-password" value={changedPwd} onChange={(e) => setChangedPwd(e.target.value)} />
+      <TextField
+        label="Confirm new password"
+        type="password"
+        autoComplete="new-password"
+        value={confirmChangedPwd}
+        onChange={(e) => setConfirmChangedPwd(e.target.value)}
+        error={Boolean(pwdErr)}
+        helperText={pwdErr || ' '}
+      />
+      <Button type="submit" variant="contained" size="large">
+        Update password
+      </Button>
+    </form>
+  );
 }
 
 export default ResetPassword;

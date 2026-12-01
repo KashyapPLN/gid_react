@@ -1,278 +1,202 @@
-import Cards from './components/Cards';
-import ItemMenu from './components/ItemMenu';
-import Slides from './components/Slides';
-import Login from './components/Login';
-import './App.css';
-import logo from './logo.png'
-import Col from "react-bootstrap/Col";
-import sweets from './sweets.png'
-import { Routes, Route } from "react-router-dom";
-import { useNavigate } from "react-router-dom";
-import AppBar from '@mui/material/AppBar';
-import PersonRoundedIcon from '@mui/icons-material/PersonRounded';
-import Button from '@mui/material/Button';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+import Snackbar from '@mui/material/Snackbar';
+import Alert from '@mui/material/Alert';
+import Drawer from '@mui/material/Drawer';
 import IconButton from '@mui/material/IconButton';
-import { useState,useEffect } from 'react';
-import { Toolbar } from '@mui/material';
-import 'bootstrap/dist/css/bootstrap.min.css';
-import Offcanvas from 'react-bootstrap/Offcanvas';
-import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
-import Badge from '@mui/material/Badge';
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import './App.css';
+
+import { AppContext } from './context/AppContext';
+import useCart from './hooks/useCart';
+import { API } from './global';
+import { getCookie, deleteCookie } from './utils/format';
+
+import Header from './components/Header';
+import MobileNav from './components/MobileNav';
+import CartDrawer, { FloatingCartBar } from './components/CartDrawer';
+import Footer from './components/Footer';
+import Home from './components/Home';
+import ItemMenu from './components/ItemMenu';
+import Login from './components/Login';
 import HelpFaq from './components/Help';
 import UserDetails from './components/UserDetails';
-import Address from './components/Address';
-import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart';
-import OverlayTrigger from 'react-bootstrap/OverlayTrigger';
-import Popover from 'react-bootstrap/Popover';
-import { CartCard } from './components/CartCard';
+import CartPage from './components/CartCard';
 import Checkout from './components/Checkout';
-import SearchIcon from '@mui/icons-material/Search';
-import ClearIcon from '@mui/icons-material/Clear';
-import { Search } from './components/Search';
-import { API } from './global';
-import LogoutIcon from '@mui/icons-material/Logout';
+import { SearchResults } from './components/Search';
 import OrderConfirmation from './components/OrderConfirmation';
-import Orders from './components/Orders';
 import ResetPassword from './components/ResetPassword';
 import AddandRemove from './components/AddandRemove';
 
-
 function App() {
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  const [menuList,setMeuList]=useState([]);
-  const [userId,setUserId] = useState("anonymous");
-useEffect(()=>{
-     fetch(`${API}/desserts`)
-    .then((data)=>data.json())
-    .then((ml)=>setMeuList(ml));
-    
-  },[])
-  
+  const [menuList, setMenuList] = useState([]);
+  const [menuLoading, setMenuLoading] = useState(true);
+  const [userId, setUserId] = useState('anonymous');
+  const [uId, setUId] = useState('');
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [toast, setToast] = useState(null);
 
+  const cart = useCart(uId);
+  const isAdmin = uId === 'admin';
 
+  useEffect(() => {
+    fetch(`${API}/desserts`)
+      .then((res) => res.json())
+      .then((list) => setMenuList(Array.isArray(list) ? list : []))
+      .catch((err) => console.log(err))
+      .finally(() => setMenuLoading(false));
+  }, []);
 
-  const navigate=useNavigate();
+  // Restore the session from the token cookie on load and after each login.
+  useEffect(() => {
+    const token = getCookie('token');
+    if (!token) return;
+    fetch(`${API}/user/validateuser/${token}`)
+      .then((res) => res.json())
+      .then((val) => {
+        if (val?.user?.id) setUId(val.user.id);
+      })
+      .catch((err) => console.log(err));
+  }, [userId]);
 
-  const [showOffC, setShowOffC] = useState(false);
-  // const [showPop, setShowPop] = useState(true);
+  // Close drawers on navigation.
+  useEffect(() => {
+    setCartOpen(false);
+  }, [location.pathname]);
 
-// const hideNavCart = () => {
-//   setShowPop(!showPop);
-// }
-  //ItemMenu States-----------------------------------------------//
-  // const [itemCount, setItemCount] = useState(0);
-  const [cartItem,setCartItem]=useState([]);
+  const notify = useCallback((message, severity = 'info') => {
+    setToast({ message, severity, key: Date.now() });
+  }, []);
 
-  const [itemCount, setItemCount] = useState(0);
+  const requireLogin = useCallback(
+    (message = 'Please sign in to add items to your cart') => {
+      if (uId) return true;
+      notify(message, 'warning');
+      setLoginOpen(true);
+      return false;
+    },
+    [uId, notify]
+  );
 
-  console.log(itemCount,"is itemcount");
-// --------------------------------------------------//
-//current order state//
-const [currentOrder,setCurrentOrder]=useState([]);
+  const logout = useCallback(() => {
+    deleteCookie('token');
+    window.sessionStorage.clear();
+    setUserId('anonymous');
+    setUId('');
+    navigate('/');
+    window.location.reload();
+  }, [navigate]);
 
-// --------------------------------------------------//
+  const ctx = useMemo(
+    () => ({
+      uId,
+      isAdmin,
+      cart,
+      menuList,
+      menuLoading,
+      notify,
+      requireLogin,
+      logout,
+      openLogin: () => setLoginOpen(true),
+      closeLogin: () => setLoginOpen(false),
+      openCart: () => setCartOpen(true),
+      setUserId,
+    }),
+    [uId, isAdmin, cart, menuList, menuLoading, notify, requireLogin, logout]
+  );
 
- const handleInput = (e) => {
-  let searchVal = e.target.value;
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return menuList.filter(
+      (p) => p.name?.toLowerCase().includes(q) || p.type?.toLowerCase().includes(q)
+    );
+  }, [menuList, searchQuery]);
 
-  setOriginalList([]);
-  setFilteredList([]);
-// eslint-disable-next-line
-   menuList.filter(product => (product.name.toLowerCase().includes(searchVal))||(product.type.toLowerCase().includes(searchVal))).map(filteredItem => {
- filteredList.push(filteredItem);
-  setOriginalList(filteredList); });
+  const handleSearch = (value) => {
+    setSearchQuery(value);
+    if (location.pathname !== '/search') navigate('/search');
+  };
+  const clearSearch = () => {
+    setSearchQuery('');
+    navigate('/');
+  };
 
-    }
- 
-    const handleClearBtn = () => {
-document.getElementById("searchBar").value = "";
+  const hideCartBar = ['/checkout', '/cart', '/orderconfirmation'].includes(location.pathname);
 
-      setOriginalList([]);
-      setFilteredList([]);
-      
-
-    }
-    const [filteredList,setFilteredList]=useState([]);
-    const [originalList,setOriginalList]=useState([]);
-
-  const handleClose = () => setShowOffC(false);
-  const handleShow = () => setShowOffC(true);
-  
-  function getCookie(cookieName) {
-    let cookie = {};
-    document.cookie.split(';').forEach(function(el) {
-      let [key,value] = el.split('=');
-      cookie[key.trim()] = value;
-    })
-    return cookie[cookieName];
-  }
- 
-
-const [uId,setUId]=useState('');
-  console.log("token value is",getCookie("token"));
-   if(getCookie("token")!==undefined){
-  fetch(`${API}/user/validateuser/`+getCookie("token"))
-  .then((data)=>data.json())
-  .then((val)=>{console.log(val);setUId(val.user.id)});
-console.log("uid is",uId);
-  
-  }
-  window.sessionStorage.setItem("userName",userId);
-  const userName1 = window.sessionStorage.getItem("userName");
- 
-  console.log("userName is ", uId);
-
-  function delete_cookie() {
-    // eslint-disable-next-line
-    document.cookie = "token" +'=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
-  }
-  
-const logout = () => {
-  delete_cookie();
-  setUserId("anonymous");
-  setUId('');
-  window.location.reload();
-  window.sessionStorage.clear();
-  navigate('/');
-}
-
-const [callCartApi,setCallCartApi] = useState(true);
-// eslint-disable-next-line
-useEffect(()=>{
-
-  if(uId!==''&&cartItem.length<1&&callCartApi){
-    fetch(`${API}/cart/${uId}_cart`)
-    .then((data)=>data.json())
-     .then((res)=>{
-      setCartItem(res.item);
-      console.log('no items is', res.item.length);
-      setItemCount(res.item.length);
-     })
-       .catch(err=>{console.log(err)})
-       setCallCartApi(false);
-    }
-
-     })
-
-
-// ---------------------------------------------------------------------//
   return (
-    <div className="App">
-     
- <AppBar className="headmenu" sx={{ height :"80px", padding: "10px",position: "static",backgroundColor:'#8080803d',color:"black"}}>
-  
-  <Toolbar>
-   <Button className="app-logo"
-   onClick={()=>navigate('/')}>
-  <img className="gidlogo"src={sweets} alt="sweets" />
-  <img src={logo} className="donut" alt="logo" />
-  </Button>
- {uId!=='admin' ? <div className='input-wrap'>
-   <SearchIcon/>
-   <label htmlFor="product-search" id="input-label">Product Search</label>
- <input id="searchBar" type="text" className="searchBar" placeholder='Search For Your Cravings'  color='inherit'  onChange={(e)=>{handleInput(e);navigate('/search');}} />
- <ClearIcon className="clear" onClick={(e)=>{handleClearBtn(e);navigate('/');}}/>
-</div> : null}
-  </Toolbar>
-  <Toolbar className='head-end'>
-  {uId!== "" ? <Button sx={{fontWeight:"bolder",fontSize:"16px"}} color="inherit" onClick={()=>navigate('/user')}>{uId}</Button> : null}
-  {uId==="" ? <Button color="inherit" onClick={handleShow}><PersonRoundedIcon /></Button> : null}
-     
-    {uId!=='admin' ? <Button color="inherit" sx={{fontWeight:"bolder",fontSize:"16px"}} onClick={()=>navigate('/menu')}>Menu</Button>:null}
+    <AppContext.Provider value={ctx}>
+      <div className={`app-shell ${isAdmin ? 'is-admin' : ''}`}>
+        <Header searchQuery={searchQuery} onSearch={handleSearch} onClearSearch={clearSearch} />
 
-    {uId!=='admin' ?   <Button color="inherit" sx={{fontWeight:"bolder",fontSize:"16px"}} onClick={()=>navigate('/help')}>Help</Button> :null}
-    {uId!=='admin' ? ['bottom'].map((placement) => (
-       <OverlayTrigger
-          trigger="click"
-          key={placement}
-          rootClose
-        
-          placement={placement}
-          overlay={
-            <Popover className='popover' id={`popover-positioned-${placement}`}>
-              <Popover.Header as="h3">Cart</Popover.Header>
-             {itemCount>0 ? <Popover.Body>
-                <Col sm={12}>
-                 
-              {cartItem.map((item)=> <div className="navCart">
-              <Col sm={8}>
-                <p style={{fontWeight:"bold", paddingRight:"30px"}}>{item.name} x {item.qty}</p>
-                </Col>
-                {/* <Col sm={3}>
-                <p style={{textAlign:"center",}}>{item.qty} qty</p>
-               </Col> */}
-               <Col sm={4}>
-                <p style={{textAlign:"end",fontWeight:"bold"}}>₹ {item.qty*item.price}.00</p>
-               </Col>
-              </div>)}
-              </Col>
-              <hr />
-              <div className="navCTotal">
-                <p style={{textAlign:"start",fontWeight:"bold"}}>Total </p>
-                <p style={{textAlign:"end",fontWeight:"bold"}}>₹ {(cartItem.reduce((total, item) => total + item.qty * item.price, 0))}.00</p></div>
-                <hr />
-                <Button color="success" variant="contained"className='navCheck' onClick={()=>{if(uId!==""){navigate('/checkout');document.getElementById("popover-positioned-bottom").classList.remove('show');}}}>CHECKOUT</Button>
-              </Popover.Body> :<div><p className="emptycart mt-3">Your Cart is Empty</p><p className="fillcart"><AddShoppingCartIcon /></p></div>}
-            </Popover> 
-          }
+        <main className="app-main">
+          <Routes>
+            <Route path="/" element={isAdmin ? <AddandRemove /> : <Home />} />
+            <Route path="/login" element={<div className="page container narrow"><div className="surface-card pad-lg"><Login /></div></div>} />
+            {!isAdmin && (
+              <>
+                <Route path="/menu" element={<ItemMenu />} />
+                <Route path="/help" element={<HelpFaq />} />
+                <Route path="/user" element={<UserDetails initialTab="address" />} />
+                <Route path="/user/addresses" element={<UserDetails initialTab="address" />} />
+                <Route path="/user/orders" element={<UserDetails initialTab="orders" />} />
+                <Route path="/cart" element={<CartPage />} />
+                <Route path="/checkout" element={<Checkout />} />
+                <Route path="/resetpwd" element={<div className="page container narrow"><ResetPassword /></div>} />
+                <Route path="/search" element={<SearchResults query={searchQuery} results={searchResults} />} />
+                <Route path="/orderconfirmation" element={<OrderConfirmation />} />
+              </>
+            )}
+            <Route path="*" element={isAdmin ? <AddandRemove /> : <Home />} />
+          </Routes>
+        </main>
+
+        {!isAdmin && <Footer />}
+        {!isAdmin && !hideCartBar && <FloatingCartBar />}
+        {!isAdmin && <MobileNav />}
+        {!isAdmin && <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />}
+
+        <Drawer
+          anchor="right"
+          open={loginOpen && !uId}
+          onClose={() => setLoginOpen(false)}
+          PaperProps={{ className: 'side-drawer' }}
         >
-    <IconButton aria-label="cart-basket" color="inherit" onClick=""><Badge badgeContent={itemCount} color="error"><ShoppingCartIcon sx={{marginRight:"10px"}}/></Badge></IconButton>
-    </OverlayTrigger> )):null}
-    {uId !== "" ? <Button color='inherit'onClick={logout}><LogoutIcon/></Button> : null}
-    </Toolbar>
-    
-  </AppBar>
-
-     { uId ==="" ? <Offcanvas className="login-signup" id='offC' show={showOffC} onHide={handleClose} placement="end" responsive="lg">
-        <Offcanvas.Header closeButton >
-          {/* <Offcanvas.Title>Login/SignUp</Offcanvas.Title> */}
-        </Offcanvas.Header>
-        <Offcanvas.Body>
-          <div>
-            <Login userId={userId} setUserId={setUserId}/>
+          <div className="drawer-head">
+            <span className="drawer-title">Welcome</span>
+            <IconButton aria-label="Close" onClick={() => setLoginOpen(false)}>
+              <CloseRoundedIcon />
+            </IconButton>
           </div>
-        </Offcanvas.Body>
-      </Offcanvas> : null}
-   
-   
-    <Routes>
-    <Route path="/" element={uId!=='admin'? <Home menuList={menuList} itemCount={itemCount} setItemCount={setItemCount} cartItem={cartItem} setCartItem={setCartItem} userId={userId} uId={uId}/>:<AddandRemove/>} />
-  <Route path="/login" element={<Login userId={userId} setUserId={setUserId} uId={uId} setShowOffC={setShowOffC}/>} />
-    {uId!=='admin' ? <Route path="/menu" element={<ItemMenu itemCount={itemCount} setItemCount={setItemCount} cartItem={cartItem} setCartItem={setCartItem} menuList={menuList} userId={userId} uId={uId}/> } />:null}
-    {uId!=='admin' ? <Route path="/help" element={<HelpFaq />} />:null}
-    {uId!==""&&uId!=='admin' ? <Route path="/user" element={<UserDetails userName1={userName1} uId={uId}/>} /> : null}
-    {uId!=='admin' ? <Route path="/user/addresses" element={<Address userName1={userName1}/>} />:null}
-    {uId!=='admin' ? <Route path="/user/orders" element={<Orders userName1={userName1}uId={uId} />} />:null}
-    {uId!=='admin'? <Route path="/cart" element={<CartCard />} />:null}
-    {uId!=='admin' ? <Route path="/checkout" element={<Checkout itemCount={itemCount} setItemCount={setItemCount} cartItem={cartItem} setCartItem={setCartItem}  uId={uId} userId={userId} userName1={userName1} currentOrder={currentOrder} setCurrentOrder={setCurrentOrder}/>} />:null}
-    {uId!=='admin' ? <Route path="/resetpwd" element={<ResetPassword />} style={{marginLeft:'400px'}}/>:null}
-    {uId!=='admin' ? <Route path="/search" element={originalList.map((item)=><Search  item={item} itemCount={itemCount} setItemCount={setItemCount} cartItem={cartItem} setCartItem={setCartItem} userId={userId}/>)} />:null}
-   
-    {uId!=='admin'? <Route path="/orderconfirmation" element={<OrderConfirmation currentOrder={currentOrder} setCurrentOrder={setCurrentOrder}/>} />:null}
-    </Routes>
-   
-    </div>
+          <div className="drawer-body">
+            <Login />
+          </div>
+        </Drawer>
+
+        <Snackbar
+          key={toast?.key}
+          open={Boolean(toast)}
+          autoHideDuration={3500}
+          onClose={(_, reason) => reason !== 'clickaway' && setToast(null)}
+          anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+          className="app-toast"
+        >
+          {toast ? (
+            <Alert variant="filled" severity={toast.severity} onClose={() => setToast(null)} sx={{ width: '100%' }}>
+              {toast.message}
+            </Alert>
+          ) : (
+            <span />
+          )}
+        </Snackbar>
+      </div>
+    </AppContext.Provider>
   );
 }
 
 export default App;
-function Home({menuList,itemCount,setItemCount,cartItem,setCartItem,userId,uId}){
-  const navigate=useNavigate();
- 
-  return(
-  <div className="mt-5"> 
-
-  <Slides /> 
-
-<div className="tpickslist">  
-{menuList.filter((value)=>value.rating>=4).map((topPicks, index) => 
-    <Cards key={index} homemenu={topPicks} id={topPicks.id} itemCount={itemCount} setItemCount={setItemCount} cartItem={cartItem} setCartItem={setCartItem} uId={uId} userId={userId}/>)}
-       </div>  
-    <div  className="explore">
-     <Button variant="outlined"  onClick={()=>navigate('/menu')}>Explore Menu</Button>
-     </div>
-     </div>
-  );
-}
-
-

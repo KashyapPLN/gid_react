@@ -1,43 +1,54 @@
-
-import { Button, TextField } from '@mui/material';
-import React from 'react';
-import { useState } from 'react';
+import React, { useState } from 'react';
+import TextField from '@mui/material/TextField';
+import Button from '@mui/material/Button';
+import InputAdornment from '@mui/material/InputAdornment';
 import { API } from '../global';
-function UpdateUserMobile({uId}) {
-const [updated,setUpdated]=useState(false);
+import { useApp } from '../context/AppContext';
 
-const [phone,setPhone]=useState('');
+function UpdateUserMobile() {
+  const { uId, notify } = useApp();
+  const [phone, setPhone] = useState('');
+  const [error, setError] = useState('');
 
-console.log('uId in update acc',uId);
-    function userUpdate(e){
-        const obj={
-            phoneNumber:phone,
-            
-        }
-        fetch(`${API}/user/update-phone/${uId}`,{
-        method : 'PUT',
-        body :JSON.stringify(obj),
-        
-        // mode: 'no-cors',
-        headers:{ 'Content-Type': 'application/json',
-                  'Accept' : 'application/json',
-                // 'Access-Control-Allow-Origin:':'http://localhost:3000',
-                 
-                 }
-      }).then((data)=>console.log(data))
-      setUpdated(true);
+  function userUpdate(e) {
+    e.preventDefault();
+    if (!/^\d{10}$/.test(phone)) {
+      setError('Enter a 10-digit mobile number');
+      return;
     }
-    return (
-        <div style={{display:'flex',flexDirection:'column',justifyContent:'center',width:'300px',marginLeft:'300px',gap:'10px'}}>
-            <h4 className='mt-5 mb-4'>Update Phone Number </h4>
-        
-            <TextField type='text' label='Phone Number'onBlur={(e)=>setPhone(e.target.value)}/><br/>
-          
-          
-            <Button variant='contained' onClick={(e)=>userUpdate(e)}>Update</Button>
-            {updated===true?<p style={{color:'green'}}>User Phone Number updated successfully </p>:null}
-        </div>
-    );
-};
+    setError('');
+    fetch(`${API}/user/update-phone/${uId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ phoneNumber: phone }),
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    })
+      .then((res) => {
+        if (res.ok) notify('Phone number updated', 'success');
+        else notify('Could not update phone number', 'error');
+      })
+      .catch(() => notify('Network error. Please try again.', 'error'));
+  }
+
+  return (
+    <form className="stack-form" onSubmit={userUpdate} noValidate>
+      <div>
+        <h2 className="card-title">Update phone number</h2>
+        <p className="muted">We use this for OTPs and delivery updates.</p>
+      </div>
+      <TextField
+        label="Mobile number"
+        value={phone}
+        onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+        inputProps={{ inputMode: 'numeric' }}
+        InputProps={{ startAdornment: <InputAdornment position="start">+91</InputAdornment> }}
+        error={Boolean(error)}
+        helperText={error || ' '}
+      />
+      <Button type="submit" variant="contained" size="large">
+        Update
+      </Button>
+    </form>
+  );
+}
 
 export default UpdateUserMobile;

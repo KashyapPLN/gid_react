@@ -1,397 +1,311 @@
 import * as React from 'react';
-import Box from '@mui/material/Box';
+import { useEffect, useState } from 'react';
 import TextField from '@mui/material/TextField';
-import { Button } from '@mui/material';
-import { useState } from 'react';
-import Tabs from 'react-bootstrap/Tabs'
-import Tab from 'react-bootstrap/Tab'
-import Modal from 'react-bootstrap/Modal'
-import OtpInput from "react-otp-input";
-import Collapse from 'react-bootstrap/Collapse'
+import Button from '@mui/material/Button';
+import Tabs from '@mui/material/Tabs';
+import Tab from '@mui/material/Tab';
+import Dialog from '@mui/material/Dialog';
+import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import IconButton from '@mui/material/IconButton';
+import Collapse from '@mui/material/Collapse';
+import InputAdornment from '@mui/material/InputAdornment';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import VisibilityRoundedIcon from '@mui/icons-material/VisibilityRounded';
+import VisibilityOffRoundedIcon from '@mui/icons-material/VisibilityOffRounded';
+import OtpInput from 'react-otp-input';
 import { useFormik } from 'formik';
-import * as yup from "yup";
-import { useNavigate } from "react-router-dom";
-import Toast from 'react-bootstrap/Toast';
-import ToastContainer from 'react-bootstrap/ToastContainer';
+import * as yup from 'yup';
+import { useNavigate } from 'react-router-dom';
 import firebase from './firebase';
 import { API } from '../global';
+import { useApp } from '../context/AppContext';
+import sweets from '../sweets.png';
 
 const loginFormValidationSchema = yup.object({
-  uName: yup.string().required("Please Enter UserName"),
-  password : yup.string().min(8).required("Password Not Entered"),
-})
+  uName: yup.string().required('Please enter your username'),
+  password: yup.string().min(8, 'Password must be at least 8 characters').required('Please enter your password'),
+});
 
 const signUpFormValidationSchema = yup.object({
-  phoneNumber: yup.string().min(10,"Mobile number must contain a minimum of 10 digits").max(10,"Mobile number must contain a maximum of 10 digits").required("Please Enter your Mobile number"),
-  password : yup.string().min(8).required("Password Not Entered"),
-  email: yup.string().required("Please enter a valid E-mail id"),
-  userName :yup.string().required("Please enter a username")
+  phoneNumber: yup
+    .string()
+    .min(10, 'Mobile number must contain 10 digits')
+    .max(10, 'Mobile number must contain 10 digits')
+    .required('Please enter your mobile number'),
+  password: yup.string().min(8, 'Password must be at least 8 characters').required('Please choose a password'),
+  email: yup.string().email('Please enter a valid e-mail').required('Please enter a valid e-mail'),
+  userName: yup.string().required('Please choose a username'),
+});
 
-})
+const jsonHeaders = { 'Content-Type': 'application/json', Accept: 'application/json' };
 
-export default function Login({userId,setUserId,setShowOffC}) {
-  const [message,setMessage] = useState("");
-  const [show, setShow] = useState(false);
-  const[errMsg,setErrMsg] = useState(false);
-  const [otpSuccess,setOtpSuccess] =useState(false);
- 
+function PasswordField(props) {
+  const [visible, setVisible] = useState(false);
   return (
-    <div>
-    <Box className="loginform">
-        <div className="form-container">
-          
-          
-<Tabs style={{width:"500px"}} defaultActiveKey="login" id="uncontrolled-tab-example" className="mb-3 "  >
-  <Tab tabClassName="lstab" eventKey="login" title="Login">
-  <LoginForm className="testlogin" userId={userId} setUserId={setUserId} setMessage={setMessage} setShow={setShow} setErrMsg={setErrMsg} setShowOffC={setShowOffC} otpSuccess={otpSuccess} setOtpSuccess={setOtpSuccess}/>
-  </Tab>
-  <Tab tabClassName="lstab signup-tab" eventKey="signup" title="Sign Up">
-  <SignUpForm className="signup-form" message={message} setMessage={setMessage} show={show} setShow={setShow} setErrMsg={setErrMsg}/>
-  </Tab>
-  </Tabs>
-   </div>
-   
-    </Box>
-    <ToastContainer position="top-center"className="mt-5 " style={{marginRight:"40px"}} >
+    <TextField
+      {...props}
+      type={visible ? 'text' : 'password'}
+      InputProps={{
+        endAdornment: (
+          <InputAdornment position="end">
+            <IconButton aria-label={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible((v) => !v)} edge="end">
+              {visible ? <VisibilityOffRoundedIcon /> : <VisibilityRoundedIcon />}
+            </IconButton>
+          </InputAdornment>
+        ),
+      }}
+    />
+  );
+}
 
-      {errMsg===true ? <Toast onClose={() => setShow(false)} show={show} bg="danger" delay={3000} autohide>
-          <Toast.Header>
-            
-            <strong className="me-auto">{message}</strong>
-        
-          </Toast.Header>
-          
-        </Toast> :
-        <Toast onClose={() => setShow(false)} show={show} bg="success" delay={3000} autohide>
-          <Toast.Header>
-            
-            <strong className="me-auto">{message}</strong>
-        
-          </Toast.Header>
-          
-        </Toast>}
-        </ToastContainer>
+export default function Login() {
+  const [tab, setTab] = useState('login');
+  return (
+    <div className="auth">
+      <div className="auth-hero">
+        <img src={sweets} alt="" />
+        <div>
+          <h2>{tab === 'login' ? 'Welcome back' : 'Create your account'}</h2>
+          <p className="muted">
+            {tab === 'login' ? 'Sign in to order your favourite desserts.' : 'Join us for fresh sweets and daily offers.'}
+          </p>
+        </div>
+      </div>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth" className="auth-tabs">
+        <Tab value="login" label="Log in" />
+        <Tab value="signup" label="Sign up" />
+      </Tabs>
+      {tab === 'login' ? <LoginForm /> : <SignUpForm onSignedUp={() => setTab('login')} />}
     </div>
   );
 }
-function SignUpForm({message,setMessage,show,setShow,setErrMsg}){
 
+function SignUpForm({ onSignedUp }) {
+  const { notify } = useApp();
+  const { handleChange, handleBlur, handleSubmit, touched, values, errors, isSubmitting } = useFormik({
+    initialValues: { phoneNumber: '', password: '', email: '', userName: '' },
+    validationSchema: signUpFormValidationSchema,
+    onSubmit: async (vals) => {
+      try {
+        const res = await fetch(`${API}/user/signup`, { method: 'POST', body: JSON.stringify(vals), headers: jsonHeaders });
+        const d = await res.json().catch(() => ({}));
+        if (res.status === 200) {
+          notify(d.message || 'Account created — please log in', 'success');
+          onSignedUp();
+        } else {
+          notify(d.message || 'Sign up failed', 'error');
+        }
+      } catch {
+        notify('Network error. Please try again.', 'error');
+      }
+    },
+  });
 
-  const {handleChange,handleBlur,handleSubmit,touched,values,errors} = useFormik({
-initialValues:{phoneNumber :"",password :"",email:"",userName:"" },
-    validationSchema : signUpFormValidationSchema,
-    onSubmit : async (values) => {await fetch(`${API}/user/signup`,{
-      method : 'POST',
-      body :JSON.stringify(values),
-      headers:{ 'Content-Type': 'application/json',
-                'Accept' : 'application/json' }
-    }).then((data)=>signupMessage(data))
- 
- 
-  }
-  })
+  const field = (name) => ({
+    name,
+    value: values[name],
+    onChange: handleChange,
+    onBlur: handleBlur,
+    error: Boolean(touched[name] && errors[name]),
+    helperText: touched[name] && errors[name] ? errors[name] : ' ',
+  });
 
-function signupMessage(data){
- 
-const status = data.status
-console.log("signup status",status);
-if(status===400){
-  setErrMsg(true);
- 
-}
-else if(status===200){
-
-  document.getElementById("uncontrolled-tab-example-tabpane-signup").classList.remove('show');
-  document.getElementById("uncontrolled-tab-example-tabpane-signup").classList.remove('active');
-  document.getElementById("uncontrolled-tab-example-tabpane-login").classList.add('active');
-  document.getElementById("uncontrolled-tab-example-tabpane-login").classList.add('show');
-  document.getElementsByClassName('signup-tab')[0].style.visibility = 'hidden';  
-}
-
-  data.json().then((d)=>setMessage(d.message))
-  
-}
-console.log('message is',message);  
-  return(
-
-<div className="signup">
-<form onSubmit={handleSubmit}>
-
-<p style={{color:"red"}}>{touched.userName && errors.userName ? errors.userName : ""}</p>
-<TextField 
-value={values.userName} 
-name="userName"
-onChange={handleChange}
-onBlur={handleBlur}
-label="User Name" className='linput' sx={{width:"100%",marginTop :'30px'}}
-/>
-
-
-<p style={{color:"red",paddingBottom : '30px'}}>{touched.phoneNumber && errors.phoneNumber ? errors.phoneNumber : ""}</p>  
-<TextField 
-value={values.phoneNumber} 
-        name="phoneNumber"
-        onChange={handleChange}
-        onBlur={handleBlur}
-label="Phone Number" 
-className='linput' 
-sx={{width:"100%",paddingBottom : '30px'}}
-/>
- 
-
-
-<p style={{color:"red"}}>{touched.email && errors.email ? errors.email : ""}</p>
-<TextField
- value={values.email} 
-name="email"
-onChange={handleChange}
-onBlur={handleBlur}
- type="email" label="E-mail" className='linput' sx={{width:"100%",paddingBottom : '30px'}}
- />
-
-<p style={{color:"red"}}>{touched.password && errors.password ? errors.password : ""}</p>
-<TextField 
-name="password"
- value={values.password} 
-onChange={handleChange}
-onBlur={handleBlur}
-type="password" label="password" className='linput' sx={{width:"100%",paddingBottom : '30px'}}/>
-
-
-<Button type="submit" onClick={() => setShow(true)} variant="contained" sx={{width:"100%"}}>Sign Up</Button>
-</form>
-
-
-</div>
-
+  return (
+    <form onSubmit={handleSubmit} className="auth-form" noValidate>
+      <TextField label="Username" autoComplete="username" {...field('userName')} />
+      <TextField label="Mobile number" inputProps={{ inputMode: 'tel', maxLength: 10 }} autoComplete="tel-national" {...field('phoneNumber')} />
+      <TextField label="E-mail" type="email" autoComplete="email" {...field('email')} />
+      <PasswordField label="Password" autoComplete="new-password" {...field('password')} />
+      <Button type="submit" variant="contained" size="large" fullWidth disabled={isSubmitting}>
+        {isSubmitting ? 'Creating account…' : 'Create account'}
+      </Button>
+    </form>
   );
 }
-function LoginForm({userId,setUserId,setMessage,setShow,setErrMsg,otpSuccess,setOtpSuccess,setShowOffC}){
 
-
+function LoginForm() {
+  const { setUserId, notify, closeLogin } = useApp();
   const navigate = useNavigate();
-  const {handleChange,handleBlur,handleSubmit,touched,values,errors} = useFormik({
-    initialValues:{uName :"",password :"" },
-    validationSchema : loginFormValidationSchema,
-    onSubmit :  async (values) => {await fetch(`${API}/user/login`,{
-      method : 'POST',
-      body :JSON.stringify(values),
-      headers:{ 'Content-Type': 'application/json',
-                'Accept' : 'application/json' }
-    }).then((data)=>performLogin(data))
-    if(userId!=='anonymous'){
-    navigate('/menu');
-    }
-    
-  }
-  })
-
-   function performLogin(data){
-
-  if(data.status===200){
-    setErrMsg(false)
-    data.json().then((d)=>d)
-    .then((v)=>{setUserId(v.user);setMessage(v.message)
-    console.log(v.mesage)
-document.cookie = "token="+v.token+";path=/"; 
-    console.log(v);
-  });
-    }else{
-      data.json().then((d)=>d)
-      .then((v)=>setMessage(v.message));
-      setErrMsg(true);
-    }
-
-  
-    
-  
-}
-
   const [showFp, setShowFp] = useState(false);
 
-  const handleClose = () => setShowFp(false);
-  const handleShow = () => setShowFp(true);
-  return(
-<div className="login">
-  <form onSubmit={handleSubmit}>
+  const { handleChange, handleBlur, handleSubmit, touched, values, errors, isSubmitting } = useFormik({
+    initialValues: { uName: '', password: '' },
+    validationSchema: loginFormValidationSchema,
+    onSubmit: async (vals) => {
+      try {
+        const res = await fetch(`${API}/user/login`, { method: 'POST', body: JSON.stringify(vals), headers: jsonHeaders });
+        const v = await res.json().catch(() => ({}));
+        if (res.status === 200) {
+          // Set the cookie before updating state so the session check picks it up.
+          document.cookie = 'token=' + v.token + ';path=/';
+          setUserId(v.user);
+          notify(v.message || 'Logged in', 'success');
+          closeLogin();
+          navigate('/menu');
+        } else {
+          notify(v.message || 'Invalid username or password', 'error');
+        }
+      } catch {
+        notify('Network error. Please try again.', 'error');
+      }
+    },
+  });
 
-    
-        <TextField value={values.uName} 
-        name="uName"
-        onChange={handleChange}
-        onBlur={handleBlur}
-        label="User Name"
-         className='linput' 
-         sx={{width:"100%",paddingBottom : '30px',marginTop :'30px'}} />
-         <p style={{color:"red"}}>{touched.phone && errors.phone ? errors.phone : ""}</p>
+  const field = (name) => ({
+    name,
+    value: values[name],
+    onChange: handleChange,
+    onBlur: handleBlur,
+    error: Boolean(touched[name] && errors[name]),
+    helperText: touched[name] && errors[name] ? errors[name] : ' ',
+  });
 
-         
-        <TextField label="Password" 
-        name="password"
-        value={values.password} 
-        onChange={handleChange}
-        onBlur={handleBlur}
-        type="password" className='linput'
-        sx={{width:"100%",paddingBottom : '30px'}} />
-        <p style={{color:"red"}}>{touched.password && errors.password ? errors.password : ""}</p>
-
-        <p>Forgot <Button variant="text" onClick={handleShow} >Password</Button> ?</p>
-        <Button type="submit" onClick={() => setShow(true)} variant="contained" sx={{width:"100%"}}>login</Button>
-        <p className="tc">By clicking on Login, I accept the Terms & Conditions & Privacy Policy</p>
-        <Modal
-        size="lg"
-      aria-labelledby="contained-modal-title-vcenter"
-      centered
-      show={showFp} onHide={handleClose}
-    >
-      <Modal.Header closeButton >
-      <Modal.Title>Forgot Password ?</Modal.Title>
-      </Modal.Header>
-        
-      
-      <Modal.Body>
-        <ForgotPassword otpSuccess={otpSuccess} setOtpSuccess={setOtpSuccess} setShowFp={setShowFp} setShowOffC={setShowOffC}/>
-      </Modal.Body>
-      
-    </Modal>
+  return (
+    <form onSubmit={handleSubmit} className="auth-form" noValidate>
+      <TextField label="Username" autoComplete="username" {...field('uName')} />
+      <PasswordField label="Password" autoComplete="current-password" {...field('password')} />
+      <div className="auth-row">
+        <Button variant="text" size="small" onClick={() => setShowFp(true)}>
+          Forgot password?
+        </Button>
+      </div>
+      <Button type="submit" variant="contained" size="large" fullWidth disabled={isSubmitting}>
+        {isSubmitting ? 'Logging in…' : 'Log in'}
+      </Button>
+      <p className="fine-print">By continuing, you agree to our Terms &amp; Conditions and Privacy Policy.</p>
+      <ForgotPasswordDialog open={showFp} onClose={() => setShowFp(false)} />
     </form>
-</div>
-  )
+  );
 }
-function ForgotPassword({otpSuccess,setOtpSuccess,setShowFp,setShowOffC}){
- const [mobile,setMobile] = useState('');
-  const [open, setOpen] = useState(false);
- 
-  const [disabled, setDisabled] = useState(false);
-  // console.log(handleOtpShow)
-  const handleChange = (e) => {setMobile(e.target.value);console.log(mobile);}
+
+function ForgotPasswordDialog({ open, onClose }) {
+  const fullScreen = useMediaQuery('(max-width:600px)');
+  return (
+    <Dialog open={open} onClose={onClose} fullScreen={fullScreen} fullWidth maxWidth="xs">
+      <DialogTitle className="dialog-title">
+        Forgot password?
+        <IconButton aria-label="Close" onClick={onClose}>
+          <CloseRoundedIcon />
+        </IconButton>
+      </DialogTitle>
+      <DialogContent>{open && <ForgotPassword onDone={onClose} />}</DialogContent>
+    </Dialog>
+  );
+}
+
+function ForgotPassword({ onDone }) {
+  const { notify } = useApp();
+  const [mobile, setMobile] = useState('');
+  const [sent, setSent] = useState(false);
+
+  useEffect(
+    () => () => {
+      // Free the invisible reCAPTCHA when the dialog closes so it can be re-created next time.
+      window.recaptchaVerifier?.clear?.();
+      window.recaptchaVerifier = undefined;
+    },
+    []
+  );
 
   const configureCaptcha = () => {
+    if (window.recaptchaVerifier) return;
     window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('sign-in-button', {
-      'size': 'invisible',
-      'callback': (response) => {
-        // reCAPTCHA solved, allow signInWithPhoneNumber.
-        onSignInSubmit();
-        console.log("Recaptcha Verified");
-      },
-      defaultCountry : "IN"
+      size: 'invisible',
+      callback: () => console.log('Recaptcha Verified'),
+      defaultCountry: 'IN',
     });
-  }
-const onSignInSubmit = (e) =>{
-  e.preventDefault();
-  configureCaptcha();
-  const phoneNumber ='+91'+mobile;
-  console.log(phoneNumber);
-  const appVerifier = window.recaptchaVerifier;
-   
-  firebase.auth().signInWithPhoneNumber(phoneNumber, appVerifier)
+  };
+
+  const onSignInSubmit = (e) => {
+    e.preventDefault();
+    if (!/^\d{10}$/.test(mobile)) {
+      notify('Enter your 10-digit mobile number', 'warning');
+      return;
+    }
+    configureCaptcha();
+    const phoneNumber = '+91' + mobile;
+    firebase
+      .auth()
+      .signInWithPhoneNumber(phoneNumber, window.recaptchaVerifier)
       .then((confirmationResult) => {
-        // SMS sent. Prompt user to type the code from the message, then sign the
-        // user in with confirmationResult.confirm(code).
         window.confirmationResult = confirmationResult;
-        console.log('OTP has been sent');
-        // ...
-      }).catch((error) => {
-        // Error; SMS not sent
-        console.log('SMS not sent');
-        // ...
+        notify('OTP sent to your mobile number', 'success');
+      })
+      .catch((error) => {
+        console.log('SMS not sent', error);
+        notify('Could not send OTP. Please try again.', 'error');
       });
-}
+    setSent(true);
+  };
 
-  return(
-    <div className="forgotpwd">
-      <form >
-        <div id= 'sign-in-button'></div>
-        <div>
-           <TextField max={10} name='mobnumber' label="Mobile Number" type="text" sx={{width:"100%",paddingBottom : '30px',marginTop :'30px'}} onChange={(e)=>{handleChange(e)}} required/>
-           </div>  
-           
-           
-           {disabled===false?<Button variant="contained"
-        onClick={(e) => {setOpen(!open);setDisabled(!disabled);onSignInSubmit(e)}}
-        aria-controls="otp"
-        aria-expanded={open}
-        disabled={disabled}
-      >
-        Generate OTP
-      </Button> : <Button variant="contained"
-        onClick={(e) => {
-          onSignInSubmit(e)
-          
-        }}
-        aria-controls="otp"
-        aria-expanded={open}
-     
-      >Resend Otp</Button>
-      
-      }
-      <Collapse in={open}>
-        <div id="example-collapse-text">
-         <OtpField otpSuccess={otpSuccess} setOtpSuccess={setOtpSuccess} setShowFp={setShowFp} setShowOffC={setShowOffC}/>
-        </div>
+  return (
+    <form className="auth-form" onSubmit={onSignInSubmit}>
+      <div id="sign-in-button" />
+      <p className="muted">We’ll send a one-time password to your registered mobile number.</p>
+      <TextField
+        label="Mobile number"
+        value={mobile}
+        onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+        inputProps={{ inputMode: 'numeric' }}
+        InputProps={{ startAdornment: <InputAdornment position="start">+91</InputAdornment> }}
+        required
+      />
+      <Button type="submit" variant={sent ? 'outlined' : 'contained'} size="large" fullWidth>
+        {sent ? 'Resend OTP' : 'Send OTP'}
+      </Button>
+      <Collapse in={sent}>
+        <OtpField onDone={onDone} />
       </Collapse>
-    
- 
-          
-         </form>  
-         </div>
-  )
+    </form>
+  );
 }
-function OtpField({otpSuccess,setOtpSuccess,setShowFp,setShowOffC}){
+
+function OtpField({ onDone }) {
+  const { closeLogin } = useApp();
   const navigate = useNavigate();
-  const otpSubmit = (e,otp) =>{
-  const code = otp;
-window.confirmationResult.confirm(code).then((result) => {
- console.log(result);
- navigate('/resetpwd');
- setShowFp(false);
- setOtpSuccess(true);
- document.getElementsByClassName("login-signup")[0].style.display = 'none';
+  const [otp, setOtp] = useState('');
+  const [failed, setFailed] = useState(false);
 
- window.location.reload();
- console.log(otpSuccess);
-}).catch((error) => {
-  // User couldn't sign in (bad verification code?)
-  // ...
-  setOtpSuccess(false);
-  console.log(error);
-});
+  const otpSubmit = () => {
+    if (!window.confirmationResult) {
+      setFailed(true);
+      return;
+    }
+    window.confirmationResult
+      .confirm(otp)
+      .then(() => {
+        setFailed(false);
+        onDone();
+        closeLogin();
+        navigate('/resetpwd');
+      })
+      .catch((error) => {
+        console.log(error);
+        setFailed(true);
+      });
+  };
 
+  return (
+    <div className="otp-block">
+      <p className="muted small">Enter the 6-digit code sent to your phone</p>
+      <OtpInput
+        value={otp}
+        onChange={setOtp}
+        numInputs={6}
+        isInputNum
+        shouldAutoFocus
+        containerStyle="otp-boxes"
+        inputStyle="otp-input"
+        focusStyle="otp-input-focus"
+        hasErrored={failed}
+        errorStyle="otp-input-error"
+      />
+      {failed && <p className="error-text">That code didn’t work. Please check and try again.</p>}
+      <Button variant="contained" size="large" fullWidth onClick={otpSubmit} disabled={otp.length < 6}>
+        Verify OTP
+      </Button>
+    </div>
+  );
 }
-
-
- 
-
-  const [otp,setOtp]=useState([]);
-  const[counter,setCounter]=useState(0);
-  // function otpValidation(e){console.log("otp entered is",otp);}
-  return(
-     <div className="forgotpwd1">
-   
-     <p>Enter the 6 - digit OTP sent to your Mobile Number</p>
-      <div className='otpboxes'>
- <OtpInput
-          value={otp} 
-          onChange={otpVal => setOtp(otpVal)}
-          numInputs={6}
-          separator={<span>-</span>}
-            inputStyle={{  
-                width: '1.5rem',  
-                height: '2rem',  
-                margin: '1rem 1rem',  
-                fontSize: '1rem',  
-                borderRadius: 4,  
-                border: '2px solid rgba(0,0,0,0.3)',  
-                                   
-            }}
-        />
-       
-        </div>
-       <Button  onClick={(e)=>{otpSubmit(e,otp);setCounter(1)}} sx={{marginTop :'20px'}} variant="contained" >Confirm OTP</Button>
-     {otpSuccess===false&&counter===1?<p style={{color:'red'}}>Please enter correct OTP</p>:null}
-    
-       </div>
-    
-  )
-}
-

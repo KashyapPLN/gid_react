@@ -1,80 +1,105 @@
- import * as React from "react";
- import ListGroup from "react-bootstrap/ListGroup";
- import Card from "react-bootstrap/Card";
- import Button from "@mui/material/Button";
-import { IncDecCounter } from "./IncDecCounter";
-import { useNavigate } from "react-router-dom";
-import Toast from 'react-bootstrap/Toast';
-import ToastContainer from 'react-bootstrap/ToastContainer';
-import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart';
-import { useState} from "react";
+import * as React from 'react';
+import { useNavigate } from 'react-router-dom';
+import Button from '@mui/material/Button';
+import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
+import { IncDecCounter } from './IncDecCounter';
+import { useApp } from '../context/AppContext';
+import { formatPrice } from '../utils/format';
+import sweets from '../sweets.png';
 
+export function EmptyState({ title, text, action, image = sweets }) {
+  return (
+    <div className="empty-state">
+      {image && <img src={image} alt="" />}
+      <h3>{title}</h3>
+      {text && <p>{text}</p>}
+      {action}
+    </div>
+  );
+}
 
+/** Cart contents + total + checkout button. Used in the drawer, menu sidebar and /cart page. */
+export function CartPanel({ onNavigate, compact = false }) {
+  const { cart, uId, requireLogin } = useApp();
+  const navigate = useNavigate();
 
+  const go = (path) => {
+    onNavigate?.();
+    navigate(path);
+  };
 
- export function CartCard({handleInc,handleDec,itemCount,cartItemDisplay,cartItem,setCartItemDisplay,userId,uId}) {
+  if (cart.items.length === 0) {
+    return (
+      <EmptyState
+        title="Your cart is empty"
+        text="Add something sweet from the menu to get started."
+        action={
+          <Button variant="outlined" onClick={() => go('/menu')}>
+            Browse menu
+          </Button>
+        }
+      />
+    );
+  }
 
-  const navigate=useNavigate();
-const [show,setShow]=useState(false);
+  return (
+    <div className={`cart-panel ${compact ? 'compact' : ''}`}>
+      <ul className="cart-list">
+        {cart.items.map((item) => (
+          <li key={item.name} className="cart-line">
+            {!compact && <img src={item.pic} alt="" className="cart-thumb" loading="lazy" />}
+            <div className="cart-line-info">
+              <span className="cart-line-name">{item.name}</span>
+              <span className="muted small">
+                {formatPrice(item.price)}
+                {item.quantitydisplay ? ` · ${item.quantitydisplay}` : ''}
+              </span>
+            </div>
+            <IncDecCounter
+              size="sm"
+              name={item.name}
+              qty={item.qty}
+              onInc={() => cart.add(item)}
+              onDec={() => cart.remove(item)}
+            />
+            <span className="cart-line-total">{formatPrice(item.qty * item.price)}</span>
+          </li>
+        ))}
+      </ul>
 
-return (
-  
-   <div className="cart">
-     <Card >
-         <Card.Header className="cartheading" as="h4">Your Cart</Card.Header>
-        <Card.Body >
-         
-           <Card.Text >
-           <ListGroup  >
-            
-                 
+      <div className="cart-summary">
+        <div className="summary-row total">
+          <span>Item total</span>
+          <span>{formatPrice(cart.price)}</span>
+        </div>
+        <Button
+          fullWidth
+          size="large"
+          variant="contained"
+          endIcon={<ArrowForwardRoundedIcon />}
+          onClick={() => {
+            if (uId || requireLogin('Please sign in to checkout')) go('/checkout');
+          }}
+        >
+          Checkout
+        </Button>
+      </div>
+    </div>
+  );
+}
 
-
-{
-cartItemDisplay === true && itemCount > 0
-
-                  ?  
-                  cartItem.map((item)=>( <ListGroup.Item className="cart_item" >
-                        
-                     {item.name}    
-                     
-                
-                      <IncDecCounter  handleInc={()=>handleInc(item)} handleDec={()=>handleDec(item)} itemCount={item.qty}  />
-                      <p className="price"> Price : ₹ {item.qty*item.price}.00 </p>
-                    
-                       </ListGroup.Item>))
-                   
-                  : null}
-
-
-{(cartItem.reduce((total, item) => total + item.qty * item.price, 0))>0 ? <ListGroup.Item style={{border:0}} className="total_item mt-4"><p>Total </p><p>₹ {(cartItem.reduce((total, item) => total + item.qty * item.price, 0))}.00</p></ListGroup.Item> : null}
-             
-             </ListGroup>
-             
-           </Card.Text>
-          
-           {(cartItem.reduce((total, item) => total + item.qty * item.price, 0))>0  ?  <Button className='mt-3'color="success" variant="contained" onClick={()=>{if(uId!==""){navigate('/checkout');}else{setShow(true)}}}>Checkout</Button> 
-           : <div><p className="emptycart">Your Cart is Empty</p><p className="fillcart"><AddShoppingCartIcon /></p></div>}
-          
-        
-         </Card.Body>
-   
-       </Card>
-       <ToastContainer position="top-end"className="toastmsg " style={{marginRight:"40px",marginTop:"85px"}} >
-
-{show===true ? <Toast onClose={() => setShow(false)} show={show} bg="danger" delay={3000} autohide>
-    <Toast.Header>
-      
-      <strong className="me-auto">Please Login to Checkout</strong>
-  
-    </Toast.Header>
-    
-  </Toast> :
-  null}
-  </ToastContainer>
-
-     </div>
-
-   );
- }
- 
+/** Full-page cart (mobile tab bar target). */
+export default function CartPage() {
+  const { cart } = useApp();
+  return (
+    <div className="page container narrow">
+      <div className="page-head">
+        <h1 className="page-title">Your cart</h1>
+        {cart.count > 0 && <span className="muted">{cart.count} item{cart.count > 1 ? 's' : ''}</span>}
+      </div>
+      <div className="surface-card pad">
+        <CartPanel />
+      </div>
+    </div>
+  );
+}

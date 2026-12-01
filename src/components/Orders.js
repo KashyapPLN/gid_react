@@ -1,37 +1,34 @@
-import { Container } from "@mui/material";
-import * as React from "react";
-import axios from "axios";
-
-import { useState,useEffect } from "react";
+import * as React from 'react';
+import { useEffect, useState } from 'react';
+import axios from 'axios';
+import Skeleton from '@mui/material/Skeleton';
 import { API } from '../global';
-import AllOrders from "./AllOrders";
+import { useApp } from '../context/AppContext';
+import AllOrders from './AllOrders';
 
-export default function Orders({displayOrders,userName1,uId}){
-    const [orders,setOrders]=useState([]);
-    
-  
-    useEffect(()=>{
-     
-        
-          axios.get(`${API}/user/orders/${uId}`)
-           .then((res)=>{console.log("orders",res);
-           const reversed = res.data.slice().reverse();
-        setOrders(reversed);
-           
-          })
-             .catch(err=>{console.log(err)})
-         // eslint-disable-next-line    
-           },[])
-       
-    return(
-        <div>
-            <div>
-           
-           <Container >
-         <AllOrders  orders={orders}/>
-           </Container>
-           
-           </div>
-        </div>
-    )
+export default function Orders() {
+  const { uId } = useApp();
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!uId) return;
+    axios
+      .get(`${API}/user/orders/${uId}`)
+      .then((res) => setOrders(Array.isArray(res.data) ? res.data.slice().reverse() : []))
+      .catch((err) => console.log(err))
+      .finally(() => setLoading(false));
+  }, [uId]);
+
+  if (loading) {
+    return (
+      <div className="orders-list">
+        {[0, 1].map((i) => (
+          <Skeleton key={i} variant="rounded" height={120} />
+        ))}
+      </div>
+    );
+  }
+
+  return <AllOrders orders={orders} />;
 }

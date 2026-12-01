@@ -1,197 +1,237 @@
-import { Button, Container,TextareaAutosize,TextField } from '@mui/material';
-import React from 'react';
-import { useState } from 'react';
-import { Col, Row } from 'react-bootstrap';
-import Alert from 'react-bootstrap/Alert';
+import React, { useEffect, useState } from 'react';
+import TextField from '@mui/material/TextField';
+import Button from '@mui/material/Button';
+import Alert from '@mui/material/Alert';
+import AddCircleOutlineRoundedIcon from '@mui/icons-material/AddCircleOutlineRounded';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import { API } from '../global';
 
+const emptyProduct = {
+  name: '',
+  quantitydisplay: '',
+  price: '',
+  pic: '',
+  rating: '',
+  category: '',
+  type: '',
+  qty: '',
+  offer: '',
+  description: '',
+};
+
+const fields = [
+  { key: 'name', label: 'Name' },
+  { key: 'type', label: 'Category / type' },
+  { key: 'price', label: 'Price (₹)', type: 'number' },
+  { key: 'quantitydisplay', label: 'Display quantity (e.g. 2 pc)' },
+  { key: 'rating', label: 'Rating', type: 'number' },
+  { key: 'offer', label: 'Offer text' },
+  { key: 'pic', label: 'Picture URL', span: true },
+  { key: 'category', label: 'Diet icon URL', span: true },
+];
+
+const jsonHeaders = { 'Content-Type': 'application/json', Accept: 'application/json' };
+
+function ProductFields({ value, onChange, includeQty = false }) {
+  const set = (key) => (e) => onChange({ ...value, [key]: e.target.value });
+  return (
+    <div className="form-grid">
+      {fields.map((f) => (
+        <TextField key={f.key} label={f.label} type={f.type || 'text'} value={value[f.key]} onChange={set(f.key)} className={f.span ? 'span-2' : ''} />
+      ))}
+      {includeQty && <TextField label="Quantity" type="number" value={value.qty} onChange={set('qty')} />}
+      <TextField label="Description" value={value.description} onChange={set('description')} multiline minRows={3} className="span-2" />
+    </div>
+  );
+}
+
+const toPayload = (p) => ({
+  name: p.name,
+  quantitydisplay: p.quantitydisplay,
+  price: parseInt(p.price),
+  pic: p.pic,
+  rating: parseInt(p.rating),
+  category: p.category,
+  type: p.type,
+  qty: parseInt(p.qty) || 0,
+  offer: p.offer,
+  description: p.description,
+});
+
+function useFlash() {
+  const [flash, setFlash] = useState(null);
+  useEffect(() => {
+    if (!flash) return undefined;
+    const t = setTimeout(() => setFlash(null), 3500);
+    return () => clearTimeout(t);
+  }, [flash]);
+  return [flash, setFlash];
+}
+
 function AddandRemove() {
-    const [id,setId] =useState(0);
-    const [name,setName] =useState('');
-    const [qtyDisplay,setQtyDisplay] =useState('');
-    const [price,setPrice] =useState(0);
-    const [pic,setPic] =useState('');
-    const [rating,setRating] =useState(0);
-    const [category,setCategory] =useState('');
-    const [type,setType] =useState('');
-    const [qty,setQty] =useState(0);
-    const [offer,setOffer] =useState('');
-    const [description,setDescription] =useState('');
-   
-    const [name1,setName1] =useState('');
-    const [qtyDisplay1,setQtyDisplay1] =useState('');
-    const [price1,setPrice1] =useState(0);
-    const [pic1,setPic1] =useState('');
-    const [rating1,setRating1] =useState(0);
-    const [category1,setCategory1] =useState('');
-    const [type1,setType1] =useState('');
-   const [qty1,setQty1] =useState(0);
-    const [offer1,setOffer1] =useState('');
-    const [description1,setDescription1] =useState('');
-const [temp,setTemp]=useState(0);
-    const [addStatus,setAddStatus]=useState('');
-    const [editStatus,setEditStatus]=useState('');
-    const [deleteStatus,setDeleteStatus]=useState('');
+  const [addId, setAddId] = useState('');
+  const [newProduct, setNewProduct] = useState(emptyProduct);
+  const [addFlash, setAddFlash] = useFlash();
 
-    const [ isAlertVisible, setIsAlertVisible ] = useState(false);
-    
-    const [ isAlertVisible2, setIsAlertVisible2 ] = useState(false);
-    
-    const [ isAlertVisible3, setIsAlertVisible3 ] = useState(false);
+  const [editId, setEditId] = useState('');
+  const [editProduct, setEditProduct] = useState(emptyProduct);
+  const [editLoaded, setEditLoaded] = useState(false);
+  const [editFlash, setEditFlash] = useFlash();
 
-    setTimeout(() => {
-             setIsAlertVisible(false);
-             setIsAlertVisible2(false);
-             setIsAlertVisible3(false);
-            
-               }, 3000);
+  const [removeId, setRemoveId] = useState('');
+  const [removeFlash, setRemoveFlash] = useFlash();
 
-function addProduct(e){
-    fetch(`${API}/desserts/${id}`)
-    .then((data)=>data.json())
-    .then((val)=>setTemp(val.id))
-    if(id!==0&&id!==temp){
-    const obj={
-        id:parseInt(id),
-        name:name,        
-        quantitydisplay:qtyDisplay,
-        price:parseInt(price),
-        pic:pic,
-        rating:parseInt(rating),
-        category:category,
-        type:type,
-        qty:parseInt(qty),
-        offer:offer,
-        description:description
-}
-
-fetch(`${API}/desserts`,{
-    method : 'POST',
-     body :JSON.stringify([obj]),
-    headers:{ 'Content-Type': 'application/json',
-             'Accept' : 'application/json' }
-    }).then((data)=>data.json())
-    .then((d)=>{console.log("successful",d);setAddStatus(d.acknowledged);})
-}
-}
-function editProduct(e){
-    
-    if(id!==0){
-    const obj={
-       
-        name:name1,        
-        quantitydisplay:qtyDisplay1,
-        price:parseInt(price1),
-        pic:pic1,
-        rating:parseInt(rating1),
-        category:category1,
-        type:type1,
-        qty:parseInt(qty1),
-        offer:offer1,
-        description:description1
-}
-
-fetch(`${API}/desserts/${parseInt(id)}`,{
-    method : 'PUT',
-     body :JSON.stringify(obj),
-    headers:{ 'Content-Type': 'application/json',
-             'Accept' : 'application/json' }
-    }).then((data)=>data.json())
-    .then((d)=>{console.log("successful",d.acknowledged);setEditStatus(d.acknowledged);})
-}
-}
-function removeProduct(e){
-    if(id!==0){
-    fetch(`${API}/desserts/${id}`,{method:'DELETE'})
-    .then((data)=>data.json())
-     .then((res)=>{console.log(res.acknowledged,'deleted');setDeleteStatus(res.acknowledged)})
-}
-}
-
-function getProduct(){
-    fetch(`${API}/desserts/${id}`)
-    .then((data)=>data.json())
-    .then((val)=>{
-        setName1(val.name);
-        setQtyDisplay1(val.quantitydisplay);
-        setPrice1(val.price);
-        setPic1(val.pic);
-        setRating1(val.rating);
-        setCategory1(val.category);
-        setType1(val.type);
-        setQty1(val.qty);
-        setOffer1(val.offer);
-        setDescription1(val.description);
+  async function addProduct(e) {
+    e.preventDefault();
+    if (!addId) return setAddFlash({ ok: false, text: 'Please enter an id' });
+    // Refuse to overwrite an existing product id.
+    const existing = await fetch(`${API}/desserts/${addId}`)
+      .then((r) => r.json())
+      .catch(() => null);
+    if (existing && existing.id != null) {
+      return setAddFlash({ ok: false, text: `A product with id ${addId} already exists` });
+    }
+    fetch(`${API}/desserts`, {
+      method: 'POST',
+      body: JSON.stringify([{ id: parseInt(addId), ...toPayload(newProduct) }]),
+      headers: jsonHeaders,
     })
-    console.log(qtyDisplay)
-}
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.acknowledged) {
+          setAddFlash({ ok: true, text: 'Product added successfully' });
+          setAddId('');
+          setNewProduct(emptyProduct);
+        } else setAddFlash({ ok: false, text: 'Could not add product' });
+      })
+      .catch(() => setAddFlash({ ok: false, text: 'Network error' }));
+  }
 
+  function getProduct(e) {
+    e.preventDefault();
+    if (!editId) return;
+    fetch(`${API}/desserts/${editId}`)
+      .then((r) => r.json())
+      .then((val) => {
+        if (!val || val.id == null) {
+          setEditLoaded(false);
+          return setEditFlash({ ok: false, text: "Product doesn't exist" });
+        }
+        setEditProduct({
+          ...emptyProduct,
+          ...Object.fromEntries(Object.keys(emptyProduct).map((k) => [k, val[k] ?? ''])),
+        });
+        setEditLoaded(true);
+      })
+      .catch(() => setEditFlash({ ok: false, text: 'Network error' }));
+  }
 
-    return (
+  function saveEdit(e) {
+    e.preventDefault();
+    fetch(`${API}/desserts/${parseInt(editId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(toPayload(editProduct)),
+      headers: jsonHeaders,
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.acknowledged) {
+          setEditFlash({ ok: true, text: 'Product details updated' });
+          setEditLoaded(false);
+          setEditId('');
+          setEditProduct(emptyProduct);
+        } else setEditFlash({ ok: false, text: "Product doesn't exist" });
+      })
+      .catch(() => setEditFlash({ ok: false, text: 'Network error' }));
+  }
+
+  function removeProduct(e) {
+    e.preventDefault();
+    if (!removeId) return;
+    if (!window.confirm(`Delete product ${removeId}? This cannot be undone.`)) return;
+    fetch(`${API}/desserts/${removeId}`, { method: 'DELETE' })
+      .then((r) => r.json())
+      .then((res) => {
+        if (res.acknowledged && res.deletedCount !== 0) {
+          setRemoveFlash({ ok: true, text: 'Product deleted' });
+          setRemoveId('');
+        } else setRemoveFlash({ ok: false, text: "Product doesn't exist" });
+      })
+      .catch(() => setRemoveFlash({ ok: false, text: 'Network error' }));
+  }
+
+  const Flash = ({ flash }) =>
+    flash ? (
+      <Alert severity={flash.ok ? 'success' : 'error'} className="mt">
+        {flash.text}
+      </Alert>
+    ) : null;
+
+  return (
+    <div className="page container">
+      <div className="page-head">
         <div>
-               
-      
-            <Col md={12} style={{display:'flex',justifyContent:'space-around'}}>
-                <Row>
-                    <Col md={6}>
-            <Container className='mt-5 me-5 mb-5'sx={{borderRight:'solid 0.5px'}}>
-            <h4 className='mb-5'>Add Item</h4>  
-            <form id='addDessert'>
-            <TextField sx={{marginRight:'30px'}} type='number'label='Id' onChange={(e)=>setId(e.target.value)}/>
-            <TextField sx={{marginBottom:'30px'}} type='text'label='Name'onBlur={(e)=>setName(e.target.value)}/><br/>
-            <TextField sx={{marginRight:'30px'}}type='text'label='Display quantity'onBlur={(e)=>setQtyDisplay(e.target.value)}/>
-            <TextField sx={{marginBottom:'30px'}} type='number' label='Price'onBlur={(e)=>setPrice(e.target.value)}/><br/>
-            <TextField sx={{marginRight:'30px'}}type='text'label='Picture'onBlur={(e)=>setPic(e.target.value)}/>
-            <TextField sx={{marginBottom:'30px'}} type='number'label='Rating'onBlur={(e)=>setRating(e.target.value)}/><br/>
-            <TextField sx={{marginRight:'30px'}}type='text'label='Category'onBlur={(e)=>setCategory(e.target.value)}/>
-            <TextField sx={{marginBottom:'30px'}} type='text'label='Type'onBlur={(e)=>setType(e.target.value)}/><br/>
-            <TextField sx={{marginRight:'30px'}}type='number'label='Quantity'onBlur={(e)=>setQty(e.target.value)}/>
-            <TextField sx={{marginBottom:'30px'}}type='text'label='Offer'onBlur={(e)=>setOffer(e.target.value)}/><br/>
-            <TextareaAutosize placeholder='Description'style={{width:'95%',marginBottom:'30px'}} onChange={(e)=>setDescription(e.target.value)}/><br/>
-            <Button className='mb-3' variant='contained'color='success'onClick={(e)=>{addProduct(e);document.getElementById("addDessert").reset();setIsAlertVisible(true);}}>Add Item</Button>
-            </form> 
-            {addStatus===true && isAlertVisible===true? <Alert variant='success'>Product added successfully</Alert>:addStatus===false && isAlertVisible===true ?<Alert variant='danger'>product doesn't exist</Alert> : null}
-           
-            </Container>
-            </Col>
-            <Col md={6}>
-            <Container className='mt-5'>
-            <h4 className='mb-5'>Edit Item</h4>  
-            <form id='editDessertId'>
-            <TextField sx={{marginRight:'30px',marginBottom:'30px'}} type='number'label='Enter Id' onChange={(e)=>setId(e.target.value)}/>
-            <Button variant='contained'onClick={getProduct}>submit id</Button><br/>
-            </form>
-            <form id='editDessert'>
-            <TextField sx={{marginRight:'30px'}} type='text' value={name1} label='Name'onChange={(e)=>setName1(e.target.value)}/>
-            <TextField sx={{marginBottom:'30px'}} type='text' value={qtyDisplay1} label='Display quantity'onChange={(e)=>setQtyDisplay1(e.target.value)}/><br/>
-            <TextField sx={{marginRight:'30px'}} type='number' value={price1} label='Price'onChange={(e)=>setPrice1(e.target.value)}/>
-            <TextField sx={{marginBottom:'30px'}}type='text' value={pic1} label='Picture'onChange={(e)=>setPic1(e.target.value)}/><br/>
-            <TextField sx={{marginRight:'30px'}} type='number' value={rating1} label='Rating'onChange={(e)=>setRating1(e.target.value)}/>
-            <TextField sx={{marginBottom:'30px'}}type='text' value={category1} label='Category'onChange={(e)=>setCategory1(e.target.value)}/><br/>
-            <TextField sx={{marginRight:'30px'}} type='text' value={type1} label='Type'onChange={(e)=>setType1(e.target.value)}/>
-            {/* <TextField sx={{marginRight:'30px'}}type='number' value={qty} label='Quantity'onBlur={(e)=>setQty(e.target.value)}/> */}
-            <TextField sx={{marginBottom:'30px'}}type='text' value={offer1} label='Offer'onChange={(e)=>setOffer1(e.target.value)}/><br/>
-            <TextareaAutosize placeholder='Description'style={{width:'95%',marginBottom:'30px'}} value={description1} onChange={(e)=>setDescription1(e.target.value)}/><br/>
-            <Button className='mb-3' variant='contained'onClick={(e)=>{editProduct(e);document.getElementById("editDessertId").reset();document.getElementById("editDessert").reset();setIsAlertVisible2(true);setTimeout(() => {window.location.reload();}, 3000);}}>Edit Item</Button>
-            </form>
-            {editStatus===true && isAlertVisible2===true ? <Alert variant='success'>Product details modified successfully</Alert>:editStatus===false && isAlertVisible2===true ? <Alert variant='danger'>product doesn't exist</Alert>:null}
-           
-            </Container>   
-            </Col>
-            </Row>
-            </Col>
-            <hr/>
-            <Container className='mt-5 me-2 mb-5'>
-            <h4 className='mb-5'>Remove Item</h4>
-            <form id='deletebyId'>
-            <TextField sx={{marginBottom:'30px'}} type='text'label='Id'onBlur={(e)=>setId(e.target.value)}/><br/>
-            <Button className='mb-3' variant='contained' color='error' onClick={(e)=>{removeProduct(e);document.getElementById("deletebyId").reset();setIsAlertVisible3(true);}}>Remove Item</Button>
-            </form>
-            {deleteStatus===true && isAlertVisible3===true ? <Alert style={{width:'300px'}} variant='success'>Product deleted successfully</Alert>:deleteStatus===undefined && isAlertVisible3===true? <Alert style={{width:'300px'}} variant='danger'>product doesn't exist</Alert>:null}
-            </Container>
-            
+          <h1 className="page-title">Product management</h1>
+          <p className="muted">Add, edit or remove desserts from the menu.</p>
         </div>
-    );
+      </div>
+
+      <div className="admin-grid">
+        <form className="surface-card pad admin-add" onSubmit={addProduct}>
+          <h2 className="step-title">
+            <AddCircleOutlineRoundedIcon /> Add product
+          </h2>
+          <TextField label="Id" type="number" value={addId} onChange={(e) => setAddId(e.target.value)} className="mb" />
+          <ProductFields value={newProduct} onChange={setNewProduct} includeQty />
+          <div className="form-actions">
+            <Button type="submit" variant="contained" color="success">
+              Add product
+            </Button>
+          </div>
+          <Flash flash={addFlash} />
+        </form>
+
+        <div className="admin-side">
+          <section className="surface-card pad">
+            <h2 className="step-title">
+              <EditOutlinedIcon /> Edit product
+            </h2>
+            <form className="inline-form" onSubmit={getProduct}>
+              <TextField label="Product id" type="number" value={editId} onChange={(e) => setEditId(e.target.value)} />
+              <Button type="submit" variant="outlined">
+                Load
+              </Button>
+            </form>
+            {editLoaded && (
+              <form onSubmit={saveEdit} className="mt">
+                <ProductFields value={editProduct} onChange={setEditProduct} />
+                <div className="form-actions">
+                  <Button type="submit" variant="contained">
+                    Save changes
+                  </Button>
+                </div>
+              </form>
+            )}
+            <Flash flash={editFlash} />
+          </section>
+
+          <form className="surface-card pad" onSubmit={removeProduct}>
+            <h2 className="step-title">
+              <DeleteOutlineRoundedIcon /> Remove product
+            </h2>
+            <div className="inline-form">
+              <TextField label="Product id" type="number" value={removeId} onChange={(e) => setRemoveId(e.target.value)} />
+              <Button type="submit" variant="contained" color="error">
+                Remove
+              </Button>
+            </div>
+            <Flash flash={removeFlash} />
+          </form>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default AddandRemove;

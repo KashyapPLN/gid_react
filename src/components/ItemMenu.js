@@ -1,196 +1,91 @@
-import * as React from "react";
-import "bootstrap/dist/css/bootstrap.min.css";
-import Row from "react-bootstrap/Row";
-import Col from "react-bootstrap/Col";
-import { useState} from "react";
-import { CartCard } from "./CartCard";
-import { CategoryFilterList } from "./CategoryFilterList";
-import MainMenuCard from "./MainMenuCard";
-import { useCallback } from 'react';
-import { API } from '../global';
+import * as React from 'react';
+import { useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { CartPanel } from './CartCard';
+import { CategoryFilterList } from './CategoryFilterList';
+import MainMenuCard from './MainMenuCard';
+import { useApp } from '../context/AppContext';
 
-export default function ItemMenu({itemCount,setItemCount,cartItem,setCartItem,menuList,userId,uId}) {
-  const cartObj = {
-    "_id" : `${uId}_cart`,
-    "item": cartItem}
-async function createCart(){
+export default function ItemMenu() {
+  const { menuList, menuLoading, cart } = useApp();
+  const [params, setParams] = useSearchParams();
+  const active = params.get('category') || 'All';
 
-  await fetch(`${API}/cart`,{
-    method : 'POST',
-    body :JSON.stringify(cartObj),
-   headers:{ 'Content-Type': 'application/json',
-             'Accept' : 'application/json' }
-  }).then((data)=>data.json())
-  .then((d)=>console.log("successfully created",d))
-}
+  const categories = useMemo(
+    () => [...new Set(menuList.map((m) => m.type).filter(Boolean))],
+    [menuList]
+  );
 
+  const counts = useMemo(() => {
+    const c = { All: menuList.length };
+    menuList.forEach((m) => {
+      c[m.type] = (c[m.type] || 0) + 1;
+    });
+    return c;
+  }, [menuList]);
 
-async function cartInDb(){
-  
-  let filteredArray = cartItem.filter(item1 => item1.qty >0);
-console.log('filtered array is fgrthtr',filteredArray);
-// cartItem.push()
-  setCartItem(filteredArray);
-  console.log('filtered array is cart',cartItem);
-  console.log('cart item when qty 1',cartItem);
-  await fetch(`${API}/cart/${uId}_cart`,{
-    method : 'POST',
-    body :JSON.stringify(filteredArray),
-   headers:{ 'Content-Type': 'application/json',
-             'Accept' : 'application/json' }
-  }).then((data)=>data.json())
-  .then((d)=>console.log("successful",d))
- 
-}
-  
-  const handleAddToCart=(item)=>{
-    
-    const exists = cartItem.some(v => (v.name === item.name ));
-  
-  if(!exists){
-   item.qty=item.qty+1;
- cartItem.push(item);
-    setCartItem([...cartItem]);
-  // setCartItem([item]);
-    
-    setCartItemDisplay(true);
-    setItemCount(itemCount + 1);
-    
-  
+  // "All" shows every category as its own section; otherwise a single section.
+  const sections = useMemo(() => {
+    const list = active === 'All' ? categories : categories.filter((c) => c === active);
+    return list.map((type) => ({ type, items: menuList.filter((m) => m.type === type) }));
+  }, [active, categories, menuList]);
 
-  }
-  else{
-    const addedItem=findArrayElementByName(cartItem,item.name);
-    addedItem.qty=addedItem.qty+1;
-    cartItem.push();
-    setCartItem([...cartItem]);
-    setCartItemDisplay(true);
-   
-  }
-  console.log(JSON.stringify(cartItem));
-if(item.qty>0){
- fetch(`${API}/cart/${uId}_cart`,{
-    method : 'POST',
-     body :JSON.stringify(cartItem),
-    headers:{ 'Content-Type': 'application/json',
-             'Accept' : 'application/json' }
-    }).then((data)=>data.json())
-    .then((d)=>console.log("successful",d))}
-createCart();
-if(cartObj){
-  cartInDb();
-}
-
-
-
-
-  }
-
-  function findArrayElementByName(array, name) {
-    return array.find((element) => {
-      return element.name === name;
-    })
-  }
- 
-
-  const handleDec = (item) => {
-        
-  
-      const addedItem=findArrayElementByName(cartItem,item.name);
-      if(addedItem.qty>1){
-      addedItem.qty=addedItem.qty-1;
-      cartItem.push();
-      setCartItem([...cartItem]);
-      setCartItemDisplay(true);
-      
-    }
-    else if(addedItem.qty===1){
-      addedItem.qty=addedItem.qty-1;
-      let filteredArray = cartItem.filter(item1 => item1.name !== item.name);
-      setCartItem(filteredArray);
-
-    }
-    if(item.qty===0){
-      setItemCount(itemCount-1);
-   
-      
-    }
-
-    cartInDb();
-  
-   
+  const setCategory = (c) => {
+    if (c === 'All') setParams({});
+    else setParams({ category: c });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  const handleInc = (item) => {
-
-      const addedItem=findArrayElementByName(cartItem,item.name);
-      addedItem.qty=addedItem.qty+1;
-      cartItem.push();
-      setCartItem([...cartItem]);
-      setCartItemDisplay(true);
-  
-   cartInDb();
-  
- 
-  
-  };
-
- 
-  
-  const [cartItemDisplay, setCartItemDisplay] = useState(true);
-
-
-
-const [filteredList,setFilteredList]=useState([]);
-const [originalList,setOriginalList]=useState(menuList);
-const [filterClick,setFilterClick]=useState(false);
-// eslint-disable-next-line
-let handleFilterList = useCallback((res) =>{
-    
-    setOriginalList(menuList);
-    setFilteredList([]);
-    // eslint-disable-next-line
-    menuList.filter(name => name.type.includes(res.target.innerText)).map(filteredItem => {
-    filteredList.push(filteredItem);
-    setOriginalList(filteredList);
-    setFilterClick(true)
-     
-  });
-      
-
-  
-  } );
 
   return (
-    <div>
-       <Row>
+    <div className="page container menu-page">
+      <div className="page-head">
         <div>
-        <Col sm={12}>
-        
-        </Col>
+          <h1 className="page-title">Our menu</h1>
+          <p className="muted">Freshly prepared every day · {menuList.length} items</p>
         </div>
-      </Row> 
-      <div className="menupage">
-      <Row >
-        <Col sm={3}>
-          {/* Filter List Starts Here */}
+      </div>
 
-          <CategoryFilterList handleFilterList={handleFilterList} menuList={menuList} />
-        </Col>
-        <Col sm={5}>
-        {filterClick=== false ? menuList.map((item,index)=>(<MainMenuCard key={item.id} item={item} handleAddToCart={handleAddToCart} itemCount={itemCount} userId={userId} uId={uId}/>)) :
-         originalList.map((item,index)=>(<MainMenuCard key={item.id} item={item} handleAddToCart={handleAddToCart}  itemCount={itemCount}  />))}
-        </Col>
-        <Col sm={4}>
-          {/* Cart Starts Here */}
-         
-         <CartCard handleInc={handleInc} handleDec={handleDec} itemCount={itemCount} cartItemDisplay={cartItemDisplay} setCartItemDisplay={setCartItemDisplay} cartItem={cartItem} userId={userId} uId={uId}/>
-        
-        </Col>
-      </Row>
-      
+      <div className="menu-filters">
+        <CategoryFilterList categories={categories} active={active} onChange={setCategory} counts={counts} />
+      </div>
+
+      <div className="menu-layout">
+        <div className="menu-list">
+          {menuLoading &&
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="menu-item skeleton-card" aria-hidden="true">
+                <div className="menu-item-info">
+                  <div className="skeleton line w40" />
+                  <div className="skeleton line w30" />
+                  <div className="skeleton line w70" />
+                </div>
+                <div className="menu-item-media skeleton" />
+              </div>
+            ))}
+
+          {sections.map((s) => (
+            <section key={s.type} className="menu-section">
+              <h2 className="menu-section-title">
+                {s.type} <span className="muted">({s.items.length})</span>
+              </h2>
+              <div className="menu-section-list">
+                {s.items.map((item) => (
+                  <MainMenuCard key={item.id ?? item.name} item={item} />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+
+        <aside className="menu-cart" aria-label="Cart">
+          <div className="surface-card pad sticky-card">
+            <h2 className="card-title">
+              Your cart {cart.count > 0 && <span className="muted">({cart.count})</span>}
+            </h2>
+            <CartPanel compact />
+          </div>
+        </aside>
       </div>
     </div>
   );
 }
-

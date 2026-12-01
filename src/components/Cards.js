@@ -1,135 +1,60 @@
 import React from 'react';
-import 'bootstrap/dist/css/bootstrap.min.css';
-import { useState } from 'react'
-import Toast from 'react-bootstrap/Toast';
-import ToastContainer from 'react-bootstrap/ToastContainer';
-import Card from 'react-bootstrap/Card';
-import { Button } from '@mui/material';
-import Container from 'react-bootstrap/Container';
-import Row from 'react-bootstrap/Row';
-import Col from 'react-bootstrap/Col';
-import { API } from '../global';
-function Cards({homemenu,cartItem,setCartItem,itemCount,setItemCount,userId,uId})
- {
-  const [isShown, setIsShown] = useState(false);
-  const [show,setShow]=useState(false);  
-  const cartObj = {
-    "_id" : `${uId}_cart`,
-    "item": cartItem}
-async function createCart(){
+import StarRoundedIcon from '@mui/icons-material/StarRounded';
+import { CartControl } from './IncDecCounter';
+import { formatPrice, hideOnError } from '../utils/format';
 
-  await fetch(`${API}/cart`,{
-    method : 'POST',
-    body :JSON.stringify(cartObj),
-   headers:{ 'Content-Type': 'application/json',
-             'Accept' : 'application/json' }
-  }).then((data)=>data.json())
-  .then((d)=>console.log("successfully created",d))
-}
-async function cartInDb(){
-  await fetch(`${API}/cart/${uId}_cart`,{
-    method : 'POST',
-    body :JSON.stringify(cartItem),
-   headers:{ 'Content-Type': 'application/json',
-             'Accept' : 'application/json' }
-  }).then((data)=>data.json())
-  .then((d)=>console.log("successful",d))
- 
-}
-  function findArrayElementByName(array, name) {
-    return array.find((element) => {
-      return element.name === name;
-    })
-  }
-
-  // eslint-disable-next-line
-  const [topRatedVal,setTopRatedVal]=useState('');
-  
-  const  tryNow = (e) => {
- 
-    console.log("the req val is",e.target.value)
-    const exists = cartItem.filter(v => (v.name === homemenu.name ));
-console.log(exists);
-  if(exists.length===0){
-
-    homemenu.qty=homemenu.qty+1;
- cartItem.push(homemenu);
-    setCartItem([...cartItem]);
-    setItemCount(itemCount + 1);
- 
-  }
-  else{
-
-    console.log("Hello World");
-    const addedItem=findArrayElementByName(cartItem,homemenu.name);
-    addedItem.qty=addedItem.qty+1;
-    cartItem.push();
-    setCartItem([...cartItem]);
-
-}
-fetch(`${API}/cart/${uId}_cart`,{
-  method : 'POST',
-   body :JSON.stringify(cartItem),
-  headers:{ 'Content-Type': 'application/json',
-           'Accept' : 'application/json' }
-  }).then((data)=>data.json())
-  .then((d)=>console.log("successful",d))
-createCart();
-if(cartObj){
-cartInDb();
+export function RatingPill({ rating }) {
+  const value = Number(rating);
+  if (!value) return null;
+  return (
+    <span className={`rating-pill ${value >= 4 ? 'good' : ''}`}>
+      <StarRoundedIcon fontSize="inherit" />
+      {value.toFixed(1)}
+    </span>
+  );
 }
 
- }
- console.log(topRatedVal);
-    
-    return (
-<Container >
- 
-      <Row>
-        <Col md={12}>
-        <div className="cards">
-          <Card  className="custom-homeCard" onMouseEnter={() => setIsShown(true)}
-        onMouseLeave={() => setIsShown(false)}>
-          
-      <Card.Img className="custom-card-img" src={homemenu.pic} alt="Card image" />
-      <Card.ImgOverlay >
-    {isShown===true ?  
-        <div className='custom-card-btn'>
-     
-        <Button className='cardBtn' variant="text" id={homemenu.id} value={homemenu.name}  onClick={(e)=>{if(uId!==""){tryNow(e)}else{setShow(true); window.scrollTo(0, 0)}}}><img className="tryNowbtn" src="https://cdn-icons-png.flaticon.com/512/70/70021.png" alt='try now'/></Button>
-        
+/** Grid card used on the home page and in search results. */
+function Cards({ homemenu: item }) {
+  const { name, pic, price, rating, offer, type, quantitydisplay, category } = item;
+  return (
+    <article className="dish-card">
+      <div className="dish-media">
+        <img src={pic} alt={name} loading="lazy" onError={hideOnError} />
+        {offer && <span className="dish-offer">{offer}</span>}
+      </div>
+      <div className="dish-body">
+        <div className="dish-title-row">
+          <h3 className="dish-name">
+            {category && <img className="diet-icon" src={category} alt="" onError={hideOnError} />}
+            {name}
+          </h3>
+          <RatingPill rating={rating} />
         </div>
-       : null}
-        
-      </Card.ImgOverlay>
-      <div className="mt-4" style={{marginLeft:"20px"}}>
-      <h5 className='custom-card-title'>{homemenu.name}</h5> 
-        <Card.Text style={{fontWeight:"bolder",color:"gray"}}>₹ {homemenu.price}.00</Card.Text>
+        <p className="dish-meta">
+          {type}
+          {quantitydisplay && <span> · {quantitydisplay}</span>}
+        </p>
+        <div className="dish-foot">
+          <span className="dish-price">{formatPrice(price)}</span>
+          <CartControl item={item} />
         </div>
-    </Card> 
-    
+      </div>
+    </article>
+  );
+}
+
+export function DishCardSkeleton() {
+  return (
+    <div className="dish-card skeleton-card" aria-hidden="true">
+      <div className="dish-media skeleton" />
+      <div className="dish-body">
+        <div className="skeleton line w70" />
+        <div className="skeleton line w40" />
+        <div className="skeleton line w30" />
+      </div>
     </div>
-
-        </Col>
-
-        </Row>
-        <ToastContainer position="top-end"className="toastmsg " style={{marginRight:"40px",marginTop:"85px"}} >
-
-{show===true ? <Toast onClose={() => setShow(false)} show={show} bg="danger" delay={3000} autohide>
-    <Toast.Header>
-      
-      <strong className="me-auto">Please Login to add items to the cart</strong>
-  
-    </Toast.Header>
-    
-  </Toast> :
-  null}
-  </ToastContainer>
-
-
-        </Container>
-    );
+  );
 }
 
 export default Cards;
-

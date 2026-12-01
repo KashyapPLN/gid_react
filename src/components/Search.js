@@ -1,129 +1,45 @@
+import * as React from 'react';
+import { useNavigate } from 'react-router-dom';
 import Button from '@mui/material/Button';
-import Row from "react-bootstrap/Row";
-import Col from "react-bootstrap/Col";
-import Card from 'react-bootstrap/Card';
-import Toast from 'react-bootstrap/Toast';
-import ToastContainer from 'react-bootstrap/ToastContainer';
-import { useState } from "react";
-import { API } from '../global';
+import Cards from './Cards';
+import { EmptyState } from './CartCard';
 
-export function Search({ item,itemCount,setItemCount,cartItem,setCartItem,userId,uId }) {
+export function SearchResults({ query, results }) {
+  const navigate = useNavigate();
+  const q = query.trim();
 
-const { name, price, pic, category, quantitydisplay } = item;
-const [show,setShow]=useState(false);  
-const cartObj = {
-  "_id" : `${uId}_cart`,
-  "item": cartItem}
-async function createCart(){
-
-await fetch(`${API}/cart`,{
-  method : 'POST',
-  body :JSON.stringify(cartObj),
- headers:{ 'Content-Type': 'application/json',
-           'Accept' : 'application/json' }
-}).then((data)=>data.json())
-.then((d)=>console.log("successfully created",d))
-}
-async function cartInDb(){
-await fetch(`${API}/cart/${userId}_cart`,{
-  method : 'POST',
-  body :JSON.stringify(cartItem),
- headers:{ 'Content-Type': 'application/json',
-           'Accept' : 'application/json' }
-}).then((data)=>data.json())
-.then((d)=>console.log("successful",d))
-
-}
-  const handleAddToCart=(e)=>{
-    console.log("the req val is",e.target.value)
-    const exists = cartItem.some(v => (v.name === item.name ));
-console.log(exists);
-  if(!exists){
-    // console.log(item.value);
-
-   item.qty=item.qty+1;
- cartItem.push(item);
-    setCartItem([...cartItem]);
-
-    setItemCount(itemCount + 1);
- 
-  }
-  else{
-
-    console.log("Hello World");
-    const addedItem=findArrayElementByName(cartItem,item.name);
-    addedItem.qty=addedItem.qty+1;
-    cartItem.push();
-    setCartItem([...cartItem]);
-
-  // console.log("Search"+item)
-}
-
-fetch(`${API}/cart/${userId}_cart`,{
-  method : 'POST',
-   body :JSON.stringify(cartItem),
-  headers:{ 'Content-Type': 'application/json',
-           'Accept' : 'application/json' }
-  }).then((data)=>data.json())
-  .then((d)=>console.log("successful",d))
-createCart();
-if(cartObj){
-cartInDb();
-}
-
-  }
-  function findArrayElementByName(array, name) {
-    return array.find((element) => {
-      return element.name === name;
-    })
-  }
- 
   return (
-    <div>
-      <Row>
-        <Col sm={3}></Col>
-        <Col sm={5}>
-          <Card className="centerMenu mt-5">
-            <Card.Header as="h5">{name}</Card.Header>
-            <Card.Body>
-              <Row>
-                <Col sm={8}>
-                  <img className="category" src={category} alt='category'/>
-                  <p className="item_price">Price : ₹ {price}</p>
-                  <p className="item_quantity">Quantity : {quantitydisplay}</p>
-                </Col>
-                <Col sm={4}>
-                  <div className="item_pic_disp"><img className="item_pic" src={pic} alt={name}/></div>
-                  <div className="btn_disp"><Button value={name} onClick={(e)=>{if(userId!=="anonymous"){handleAddToCart(e)}else{setShow(true)}}} variant="contained">Add to Cart</Button></div>
-                </Col>
-              </Row>
-            </Card.Body>
-          </Card>
-        </Col>
-        <Col sm={4}></Col>
-      </Row>
-      <ToastContainer position="top-end"className="toastmsg " style={{marginRight:"40px",marginTop:"85px"}} >
+    <div className="page container">
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">{q ? <>Results for “{q}”</> : 'Search'}</h1>
+          {q && (
+            <p className="muted">
+              {results.length} dessert{results.length === 1 ? '' : 's'} found
+            </p>
+          )}
+        </div>
+      </div>
 
-{show===true ? <Toast onClose={() => setShow(false)} show={show} bg="danger" delay={3000} autohide>
-    <Toast.Header>
-      
-      <strong className="me-auto">Please Login to add items to the cart</strong>
-  
-    </Toast.Header>
-    
-  </Toast> :
-  null}
-  </ToastContainer>
+      {!q ? (
+        <EmptyState title="What are you craving?" text="Search by dessert name or category, like “jamun” or “brownies”." />
+      ) : results.length === 0 ? (
+        <EmptyState
+          title="No matches"
+          text="Try a different name or browse the full menu."
+          action={
+            <Button variant="outlined" onClick={() => navigate('/menu')}>
+              Browse menu
+            </Button>
+          }
+        />
+      ) : (
+        <div className="dish-grid">
+          {results.map((item) => (
+            <Cards key={item.id ?? item.name} homemenu={item} />
+          ))}
+        </div>
+      )}
     </div>
   );
-
-
-
-
-
-
-
-
-
-
 }
